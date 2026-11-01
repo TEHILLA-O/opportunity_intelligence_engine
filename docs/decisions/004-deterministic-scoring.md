@@ -6,7 +6,7 @@ Suitability ranking must be explainable in interviews, audits and Excel reports.
 
 ## Decision
 
-Score 0–100 from `config/scoring.yaml`. Persist `score_reasons`. Optional enrichment adapters may suggest summaries later; they cannot replace this engine.
+Score 0-100 from `config/scoring.yaml`. Persist `score_reasons`. Optional enrichment adapters may suggest summaries later; they cannot replace this engine.
 
 ## Alternatives Considered
 

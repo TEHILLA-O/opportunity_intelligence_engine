@@ -12,7 +12,7 @@ Manual opportunity monitoring fails because sources disagree on schema, the same
 
 ## Engineering Challenge
 
-Build a pipeline that is idempotent, auditable and resilient when one source fails — and that can be demonstrated offline with bundled fictional data.
+Build a pipeline that is idempotent, auditable and resilient when one source fails, and that can be demonstrated offline with bundled fictional data.
 
 ## Objectives
 
@@ -43,7 +43,7 @@ Exact source ID → canonical URL → content hash → normalised title+organisa
 
 ## Scoring System
 
-YAML weights, score 0–100, rating bands, persisted reason strings.
+YAML weights, score 0-100, rating bands, persisted reason strings.
 
 ## Idempotency
 
@@ -97,7 +97,7 @@ Engineering measurements from this repository (26 August 2026). Details: [BUILD_
 - Stored **26** unique opportunities after deduplication
 - Identified **180** confirmed duplicates and **41** ambiguous pairs
 - Rejected **2** invalid records into `ingestion_errors` (missing title; invalid URL)
-- Second demo run: **0** new rows, **0** updates — counts did not double
+- Second demo run: **0** new rows, **0** updates, counts did not double
 - `--apply-updates` run detected **2** field-level changes
 - Excel workbooks generated after successful runs
 - **33** pytest tests passed; coverage **83.87%** of application code

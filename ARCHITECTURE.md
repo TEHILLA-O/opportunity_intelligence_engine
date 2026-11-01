@@ -18,13 +18,13 @@ C4Context
 
 ## Components
 
-- **Connectors** — `OpportunitySource` implementations
-- **Pipeline** — async orchestrator with source isolation
-- **Repositories** — SQLAlchemy persistence
-- **Scoring / deadlines / dedupe / change detection** — pure-ish domain services
-- **Reporting** — openpyxl + CSV/JSON
-- **Notifications** — console always; email/webhook optional
-- **API + dashboard** — FastAPI
+- **Connectors**: `OpportunitySource` implementations
+- **Pipeline**: async orchestrator with source isolation
+- **Repositories**: SQLAlchemy persistence
+- **Scoring / deadlines / dedupe / change detection**: pure-ish domain services
+- **Reporting**: openpyxl + CSV/JSON
+- **Notifications**: console always; email/webhook optional
+- **API + dashboard**: FastAPI
 
 ## Data flow
 

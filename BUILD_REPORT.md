@@ -15,7 +15,7 @@ Measured on 26 August 2026, Windows 10, Python 3.12.11, `uv 0.12.6`.
 - Deterministic normalisation (currency, UK/ISO dates, locations, taxonomy)
 - Multi-signal deduplication with `AMBIGUOUS` (not auto-merged)
 - Change detection and `opportunity_history`
-- Explainable scoring 0–100 from `config/scoring.yaml`
+- Explainable scoring 0-100 from `config/scoring.yaml`
 - Deadline urgency classification
 - Prefect 3 wrapper (CLI demo does not need a Prefect server)
 - Excel / CSV / JSON exports
@@ -74,7 +74,7 @@ Command: `uv run ruff check app tests scripts`
 All checks passed!
 ```
 
-Format: `uv run ruff format --check app tests scripts` — 103 files already formatted.
+Format: `uv run ruff format --check app tests scripts`: 103 files already formatted.
 
 ## Type Check Status
 
@@ -191,9 +191,9 @@ Also implemented: `/api/v1/opportunities/closing-soon`, `/new`, `/{id}`, `/sourc
 
 Excel workbooks written under `data/exports/` (gitignored):
 
-- `opportunities_20260826_082706.xlsx` — first demo
-- `opportunities_20260826_082715.xlsx` — idempotent re-run
-- `opportunities_20260826_082744.xlsx` — change detection
+- `opportunities_20260826_082706.xlsx`: first demo
+- `opportunities_20260826_082715.xlsx`: idempotent re-run
+- `opportunities_20260826_082744.xlsx`: change detection
 
 Sheets: Executive Summary, Top Opportunities, All Opportunities, Closing Soon, New Since Last Run, Changed Opportunities, Rejected Low Score, Pipeline Metrics, Source Performance.
 
