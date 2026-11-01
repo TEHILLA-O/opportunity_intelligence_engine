@@ -1,117 +1,98 @@
-# Opportunity Intelligence Automation Engine
+# Opportunity Intelligence Engine
 
-Collect, normalise, score and report commercial opportunities from multiple sources — without an LLM.
+A Python pipeline that pulls commercial opportunities (tenders, freelance briefs, supplier requests) from several feeds, cleans and deduplicates them, scores each one against rules you control, and reports the ones worth chasing. It is for a small services business that is tired of checking portals by hand and keeping a stale spreadsheet. There is no LLM anywhere in the scoring.
 
-See [FAILURES.md](./FAILURES.md) for what can go wrong, what broke, how it was fixed, and results.
+Live demo: https://opportunity-intelligence-engine-iota.vercel.app (runs on bundled synthetic data)
 
-[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-1B4D4A)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-pytest-2F6F4E)](./tests)
-[![Lint](https://img.shields.io/badge/lint-ruff-1B3A4B)](./pyproject.toml)
-[![Docker](https://img.shields.io/badge/docker-compose-1C2430)](./docker-compose.yml)
+This is a self directed case study, not a client project. All organisations in the demo data are fictional.
 
-Self-directed engineering case study. Not a client commission.
+![Dashboard after running the bundled demo](docs/screenshots/dashboard.png)
 
-## Problem
+## What it does
 
-Procurement, freelance and supplier opportunities are scattered across feeds and websites. Manual monitoring produces stale spreadsheets, missed deadlines and duplicated rows with no audit trail.
+- Collects from mock, JSON, RSS and HTML sources. Each source runs on its own, so one broken feed does not stop the rest.
+- Keeps the raw payload of every record so you can always see what a source actually sent.
+- Validates and normalises messy fields (dates, currencies, values, locations).
+- Deduplicates with fingerprints. Pairs it is unsure about are marked `AMBIGUOUS` instead of being merged automatically.
+- Detects field level changes when the same opportunity is seen again.
+- Scores each opportunity from 0 to 100 using `config/scoring.yaml` and stores the reasons next to the score.
+- Flags deadline urgency (normal, closing soon, urgent, expired).
+- Exports to Excel, CSV and JSON, prints alerts, and serves a FastAPI API and a small dashboard.
+- Records every run and the health of each source.
 
-## Solution
-
-`OpportunityEngine` is a small production-style Python automation system:
-
-1. Collect from mock, JSON, RSS and HTML connectors (Playwright optional).
-2. Store raw payloads for provenance.
-3. Validate and normalise inconsistent fields.
-4. Deduplicate with an explicit `AMBIGUOUS` state.
-5. Detect field-level changes on re-ingestion.
-6. Score 0–100 with persisted reasons.
-7. Classify deadline urgency.
-8. Export Excel / CSV / JSON, emit notifications, expose a FastAPI API and a Jinja dashboard.
-9. Record run history and source health.
-
-The pipeline is fully deterministic. Optional enrichment adapters exist but are disabled by default.
-
-## Key Features
-
-- Multi-source collection with per-source failure isolation
-- Responsible HTTP client (timeouts, retries, rate limits, User-Agent, robots.txt)
-- Raw + normalised persistence
-- Explainable scoring via `config/scoring.yaml`
-- Idempotent re-runs
-- Change history
-- Prefect 3 wrapper (CLI does not need a Prefect server)
-- SQLite for local demo, PostgreSQL for production
-
-## Architecture
+## How it works
 
 ```mermaid
 flowchart LR
-    subgraph Sources
-      Mock
-      JSON
-      RSS
-      HTML
-    end
-    Sources --> Collection
-    Collection --> RawStore
-    RawStore --> Validation
-    Validation --> Normalisation
-    Normalisation --> Deduplication
-    Deduplication --> ChangeDetect
-    ChangeDetect --> Scoring
-    Scoring --> Database
-    Database --> API
-    Database --> Reports
-    Database --> Alerts
-    Database --> Dashboard
+    S[Sources: mock, JSON, RSS, HTML] --> R[Raw store]
+    R --> V[Validate and normalise]
+    V --> D[Deduplicate]
+    D --> C[Change detection]
+    C --> SC[Score and deadline urgency]
+    SC --> DB[(SQLite or PostgreSQL)]
+    DB --> API[FastAPI and dashboard]
+    DB --> X[Excel, CSV, JSON exports]
+    DB --> N[Console, email, webhook alerts]
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) and [CASE_STUDY.md](CASE_STUDY.md).
+The pipeline lives in `app/services`. Prefect 3 is only a thin wrapper around it, so the CLI works without a Prefect server. More detail is in [ARCHITECTURE.md](ARCHITECTURE.md), the design decisions are in [docs/decisions](docs/decisions), and the write up is in [CASE_STUDY.md](CASE_STUDY.md).
 
-## Pipeline
+## Quick start
 
-Collection → raw store → validation → normalisation → fingerprints → deduplication → change detection → scoring → deadline urgency → persistence → reports → notifications → run metrics.
-
-Independent sources run concurrently. One failed source does not abort the others.
-
-## Technology Stack
-
-Python 3.12, FastAPI, Pydantic, SQLAlchemy 2, Alembic, PostgreSQL / SQLite, httpx, BeautifulSoup, optional Playwright, Prefect 3, openpyxl, Jinja2, pytest, Ruff, mypy, structlog, tenacity, Docker, uv.
-
-## Quick Start
-
-Windows (PowerShell) and Unix:
+You need Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). These commands were run on Linux with Python 3.12 on 1 Nov 2026.
 
 ```bash
+git clone https://github.com/TEHILLA-O/opportunity_intelligence_engine.git
+cd opportunity_intelligence_engine
 cp .env.example .env
 uv sync --group dev
 uv run alembic upgrade head
 uv run opportunity-engine demo
-uv run pytest
 uv run opportunity-engine api
 ```
 
-If `make` is available: `make install`, `make demo`, `make test`, `make api`.
+Then open http://127.0.0.1:8000/ for the dashboard and http://127.0.0.1:8000/docs for the OpenAPI page.
 
-Open:
+If you have `make`, the shortcuts are `make install`, `make demo`, `make test` and `make api`.
 
-- Dashboard: http://127.0.0.1:8000/
-- OpenAPI: http://127.0.0.1:8000/docs
+## What the demo looks like
 
-![Dashboard screenshot](docs/screenshots/dashboard.png)
+First run on an empty database (real output, trimmed):
 
-*Add a screenshot of the dashboard after the first local demo if you publish this repository.*
-
-## Demo
-
-```bash
-uv run opportunity-engine demo
-uv run opportunity-engine demo              # idempotent — counts must not double
-uv run opportunity-engine demo --apply-updates
-uv run python scripts/run_case_study_demo.py
+```text
+Status     success
+Discovered 249
+New        26
+Updated    0
+Duplicates 180
+Invalid    2
+Duration   1.1871s
 ```
 
-Bundled synthetic data is fictional (Northbridge Digital Services, Eastmere Borough Services, and similar). No external credentials are required.
+Running it a second time adds nothing new, which is the point of the deduplication:
+
+```text
+Discovered 249
+New        0
+Duplicates 206
+Invalid    2
+```
+
+The demo also prints alerts such as:
+
+```text
+ALERT  High-priority opportunity: Internal Reporting Automation
+  Eastmere Borough Services scored 98 (VERY_HIGH).
+ALERT  Closing soon: Python Data Extraction Automation, Phase 1
+  Deadline status URGENT; 2 day(s) remaining.
+```
+
+Other demo options:
+
+```bash
+uv run opportunity-engine demo --apply-updates      # replays a changed feed to show change detection
+uv run python scripts/run_case_study_demo.py
+```
 
 ## API
 
@@ -124,93 +105,127 @@ Bundled synthetic data is fictional (Northbridge Digital Services, Eastmere Boro
 | GET | `/api/v1/opportunities/top` | Highest scores |
 | GET | `/api/v1/opportunities/closing-soon` | Urgent deadlines |
 | GET | `/api/v1/opportunities/new` | Recently first seen |
-| GET | `/api/v1/opportunities/{id}` | Detail + score reasons |
-| GET | `/api/v1/sources` | Connector health |
-| GET | `/api/v1/runs` | Automation history |
+| GET | `/api/v1/opportunities/{id}` | Detail with score reasons |
+| GET | `/api/v1/sources` | Source health |
+| GET | `/api/v1/runs` | Run history |
 | POST | `/api/v1/runs` | Trigger a run |
-| POST | `/api/v1/exports` | Excel / CSV / JSON |
+| POST | `/api/v1/exports` | Excel, CSV or JSON export |
 
-Filters include `min_score`, `keyword`, `organisation`, `category`, `status`, `rating`.
+List filters: `min_score`, `keyword`, `organisation`, `category`, `status`, `rating`.
+
+Example, after the demo has run:
+
+```bash
+curl "http://127.0.0.1:8000/api/v1/opportunities/top?limit=1"
+```
+
+```json
+[
+  {
+    "title": "Python Automation and ETL Platform Support",
+    "organisation": "Westborough Housing Partnership",
+    "category": "automation",
+    "estimated_value": "90000.00",
+    "currency": "GBP",
+    "score": 100,
+    "score_rating": "VERY_HIGH",
+    "deadline_status": "NORMAL",
+    "status": "open"
+  }
+]
+```
+
+(Some fields such as `id` and timestamps are left out above.)
 
 ## CLI
 
 ```bash
-uv run opportunity-engine run
+uv run opportunity-engine run                    # all enabled sources
 uv run opportunity-engine run --source demo
 uv run opportunity-engine sources
 uv run opportunity-engine health
-uv run opportunity-engine export --format xlsx
-uv run opportunity-engine export --format csv
 uv run opportunity-engine opportunities --top 20
+uv run opportunity-engine export --format xlsx   # or csv
 uv run opportunity-engine metrics
 uv run opportunity-engine db upgrade
-uv run opportunity-engine demo
 uv run opportunity-engine api
 ```
 
 ## Configuration
 
-- Environment: `.env.example`
-- Sources: `config/sources.yaml`
-- Scoring weights: `config/scoring.yaml`
+| File | What it controls |
+| --- | --- |
+| `.env` (copy of `.env.example`) | Database URL, logging, API host and port, optional SMTP and `WEBHOOK_URL` |
+| `config/sources.yaml` | Which sources are enabled and how they are fetched |
+| `config/scoring.yaml` | Keyword weights, excluded keywords, preferred contract types, categories and locations |
 
-SMTP and `WEBHOOK_URL` are optional. Console notifications always work.
+The default database is SQLite at `data/opportunity_engine.db`. Set `DATABASE_URL` to a PostgreSQL URL for anything shared. Email and webhook alerts only fire if you add your own credentials; console alerts always work.
 
-## Testing
+## Tests and checks
 
 ```bash
 uv run pytest
-uv run pytest --cov=app --cov-report=term-missing
 uv run ruff check app tests scripts
 uv run ruff format --check app tests scripts
 uv run mypy app
 ```
 
-CI does not call random external websites. HTTP behaviour is mocked with `respx`.
+Results on 1 Nov 2026:
 
-## Docker Deployment
+| Check | Result |
+| --- | --- |
+| pytest | 33 passed |
+| ruff check | clean |
+| ruff format | clean |
+| mypy | 6 errors, all in `app/core/config.py` (the `Settings(**overrides)` call) |
 
-```bash
-docker compose up --build
-```
+The mypy errors are why the GitHub Actions run is currently red. Tests do not call outside websites; HTTP is mocked with `respx`.
 
-Starts PostgreSQL and the API. Apply migrations as part of the app command. Keep remote sources disabled unless the target permits automation.
+## Deployment
 
-## Project Structure
+- **Docker:** `docker compose up --build` starts PostgreSQL and the API. Not re-tested on 1 Nov 2026 (no Docker on the test machine).
+- **Vercel:** `index.py` and `vercel.json` run the API as a serverless function. On a read only filesystem it copies the bundled seed database to `/tmp` instead of running the pipeline on boot. The live demo above was answering `/health` on 1 Nov 2026.
+
+## Project structure
 
 ```text
-app/            API, CLI, dashboard, pipeline, sources, services
-config/         Source and scoring YAML
-data/demo/      Bundled synthetic feeds
+app/
+  api/          FastAPI routes and error handlers
+  cli/          Typer CLI (opportunity-engine)
+  core/         Settings, enums, logging
+  dashboard/    Jinja dashboard
+  db/           SQLAlchemy models and session
+  repositories/ Data access
+  services/     Pipeline, scoring, dedup, exports, alerts
+  sources/      Source connectors
+  workflows/    Prefect wrapper
+config/         sources.yaml and scoring.yaml
+data/demo/      Bundled synthetic feeds and the seed database
 migrations/     Alembic
-tests/          Unit, integration, e2e
-scripts/        Case-study demo and benchmark
-docs/decisions/ ADRs
+scripts/        Case study demo and benchmark
+tests/          unit, integration, e2e
+docs/decisions/ Architecture decision records
 ```
 
-## Engineering Decisions
+## Limitations and known issues
 
-- Pipeline service first; Prefect is a wrapper
-- Raw records are retained
-- Uncertain duplicates are not auto-merged
-- Money uses `Decimal` / `Numeric`
-- Scraping is limited to public, permitted collection
+- The HTML, RSS and JSON sources read local fixture files. No live procurement portal is wired up.
+- Running `demo` rewrites the dates inside `data/demo/*.json` and `sample_listing.html` so deadlines stay current. That leaves your git tree dirty; `git checkout data/demo` puts them back.
+- mypy fails on `app/core/config.py`, so CI is red even though tests pass.
+- Playwright support is optional and not exercised in CI.
+- SQLite is fine for the demo but not for concurrent use.
+- Fuzzy matching is cautious on purpose, so you will see `AMBIGUOUS` pairs that need a human look. There is no review screen for them yet.
 
-## Limitations
+## What went wrong along the way
 
-- Demo HTML/RSS/JSON connectors read local fixtures, not live portals
-- Playwright is optional and unused in CI
-- Email/webhook delivery needs operator credentials
-- SQLite is for local demo, not concurrent production load
-- Fuzzy matching is conservative by design
+[FAILURES.md](FAILURES.md) records the real problems hit while building and deploying this (mostly Vercel cold starts and SQLite paths), how each was fixed, and the results.
 
-## Future Improvements
+## Status
 
-- Partial unique indexes on PostgreSQL
-- Review UI for `AMBIGUOUS` pairs
-- Object storage for large raw HTML
-- Allow-listed live sources with recorded permission
+Working demo with synthetic data, a live read only deployment, and passing tests. Not used against real procurement portals yet. Next steps are fixing the mypy errors so CI is green, a review screen for ambiguous duplicates, and one permitted live source.
 
-## License
+## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+More of my work: https://cv.omnitest.dev/
